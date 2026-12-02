@@ -308,6 +308,7 @@ class Options:
         "run_dash": [True, False],
         "check_jacobian": [True, False],
         "colour_map": plt.colormaps(),
+        "fit_plot_palette": ["default", "accessible_1", "accessible_2"],
     }
     VALID_LOGGING = {
         "level": ["NOTSET", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
@@ -488,6 +489,7 @@ class Options:
         "make_plots": True,
         "pbar": True,
         "colour_map": "magma_r",
+        "fit_plot_palette": "default",
         "colour_ulim": 100,
         "cmap_range": [0.2, 0.8],
         "comparison_mode": "both",
@@ -668,6 +670,9 @@ class Options:
                 output.getboolean, "pbar", additional_options
             )
 
+        self.fit_plot_palette = self.read_value(
+            output.getstr, "fit_plot_palette", additional_options
+        )
         self.colour_map = self.read_value(
             output.getstr, "colour_map", additional_options
         )
@@ -839,6 +844,7 @@ class Options:
         config["OUTPUT"] = {
             "results_dir": self.results_dir,
             "colour_map": self.colour_map,
+            "fit_plot_palette": self.fit_plot_palette,
             "cmap_range": self.cmap_range,
             "colour_ulim": self.colour_ulim,
             "multistart_success_threshold": self.multistart_success_threshold,
