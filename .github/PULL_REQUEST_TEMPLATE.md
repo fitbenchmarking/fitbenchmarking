@@ -54,7 +54,7 @@ addressed, and remove any items that are not relevant to this PR.
 -->
 
 - [ ] The title is of a format appropriate for a line in future release notes.
-- [ ] I have added the appropriate tags to the PR.
+- [ ] I have added the appropriate tags to the PR. (If you don’t have permissions to add labels, please add suggestions in the PR description)
 - [ ] My PR represents one logical piece of work.
 - [ ] My PR fully fixes the issue linked. If new issues have been created, what are they?
 - [ ] I have added the appropriate tests to cover code that has been added.
