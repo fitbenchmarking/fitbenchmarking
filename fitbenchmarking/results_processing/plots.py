@@ -15,24 +15,23 @@ from plotly.subplots import make_subplots
 from fitbenchmarking.utils.exceptions import PlottingError
 
 
+fit_plot_palette = {"default": {"points": "black", "best_fit": "#6699ff", "starting_guess": "#5F8575", "multistart_successful": "rgba(0, 0, 255, 0.2)", "multistart_unsuccessful": "rgba(255, 0, 0, 0.2)"}
+            , "accessible_1": {"points": "black", "best_fit": "#613069", "starting_guess": "#50ad9f", "multistart_successful": "rgba(241, 164, 39, 0.2)", "multistart_unsuccessful": "rgba(5, 30, 168, 0.2)"}
+            , "accessible_2": {"points": "black", "best_fit": "#0c4d8d", "starting_guess": "#eb8014", "multistart_successful": "rgba(102, 173, 31, 0.2)", "multistart_unsuccessful": "rgba(4, 26, 47, 0.2)"}
+}
+
 class Plot:
     """
     Class providing plotting functionality.
     """
 
-    _data_marker = {"symbol": "x", "color": "black", "opacity": 0.3}
-    _best_fit_line = {"dash": "dot", "color": "#6699ff"}
+    _data_marker = {"symbol": "x", "opacity": 0.3}
+    _best_fit_line = {"dash": "dot"}
     _summary_best_plot_line = {"width": 2}
     _summary_plot_line = {"width": 1, "dash": "dash"}
-    _starting_guess_plot_line = {"width": 1, "color": "#5F8575"}
-    _multistart_successful_fit_line = {
-        "width": 2,
-        "color": "rgba(0, 0, 255, 0.2)",
-    }
-    _multistart_unsuccessful_fit_line = {
-        "width": 2,
-        "color": "rgba(255, 0, 0, 0.2)",
-    }
+    _starting_guess_plot_line = {"width": 1}
+    _multistart_successful_fit_line = {"width": 2}
+    _multistart_unsuccessful_fit_line = {"width": 2}
     _subplots_line = {"width": 1, "color": "red"}
     _error_dict = {
         "type": "data",
@@ -48,6 +47,7 @@ class Plot:
         "xanchor": "center",
         "x": 0.5,
     }
+
 
     def __init__(self, best_result, options, figures_dir):
         self.result = best_result
@@ -69,6 +69,28 @@ class Plot:
         self.options = options
         self.figures_dir = figures_dir
 
+    @staticmethod
+    def _styled(style, options, element):
+        """
+        Return a copy of a line/marker style dict with its colour set
+        from the user's chosen fit_plot_palette.
+
+        :param style: Base style dict (without colour)
+        :type style: dict
+        :param options: The options for the run
+        :type options: utils.options.Options
+        :param element: Palette key, e.g. "best_fit", "points"
+        :type element: str
+
+        :return: The style dict including "color"
+        :rtype: dict
+        """
+        palette = fit_plot_palette.get(
+            getattr(options, "fit_plot_palette", "default"),
+            fit_plot_palette["default"],
+        )
+        return {**style, "color": palette[element]}
+    
     @staticmethod
     def write_html_with_link_plotlyjs(
         fig, figures_dir, htmlfile, options
@@ -144,7 +166,7 @@ class Plot:
                 subplot_titles=subplot_titles,
             )
             self._add_data_points(
-                fig, x_data, y_data, self._error_dict, n_plots
+                fig, x_data, y_data, self._error_dict, n_plots, self.options
             )
             self._add_starting_guess(fig, df_fit, n_plots, ax_titles)
 
@@ -178,7 +200,7 @@ class Plot:
                             x=x_best,
                             y=y_best[(data_len * i) : (data_len * (i + 1))],
                             name=name,
-                            line=self._best_fit_line,
+                            line=self._styled(self._best_fit_line, self.options, "best_fit"),
                             legendgroup="best-minim",
                             showlegend=i == 0,
                         ),
@@ -310,7 +332,9 @@ class Plot:
             data_x = first_result.data_x_cuts
             data_y = first_result.data_y_cuts
 
-        Plot._add_data_points(fig, data_x, data_y, error_y, n_plots)
+        Plot._add_data_points(
+            fig, data_x, data_y, error_y, n_plots, options
+        )
 
         # Plot categories (cost functions)
         for (categ, results), colour in zip(categories.items(), colours):
@@ -336,7 +360,7 @@ class Plot:
         return html_fname
 
     @staticmethod
-    def _add_data_points(fig, data_x, data_y, error_y, n_plots) -> go.Figure:
+    def _add_data_points(fig, data_x, data_y, error_y, n_plots, options) -> go.Figure:
         """
         Adds data points and error bars to given plot.
 
@@ -364,7 +388,7 @@ class Plot:
                     error_y=error_y,
                     mode="markers",
                     name="Data",
-                    marker=Plot._data_marker,
+                    marker=Plot._styled(Plot._data_marker, options, "points"),
                     showlegend=i == 0,
                     legendgroup="group-data",
                 ),
@@ -533,6 +557,19 @@ class Plot:
         :return: The path to the new plot
         :rtype: str
         """
+        # Line and marker styles from the user's chosen palette
+        success_line = Plot._styled(
+            Plot._multistart_successful_fit_line,
+            options,
+            "multistart_successful",
+        )
+        fail_line = Plot._styled(
+            Plot._multistart_unsuccessful_fit_line,
+            options,
+            "multistart_unsuccessful",
+        )
+        data_marker = Plot._styled(Plot._data_marker, options, "points")
+
         # Determine the number of plots and set the loop variables
         minimizer_count = sum(
             len(mins) for mins in options.minimizers.values()
@@ -580,7 +617,7 @@ class Plot:
                                     error_y=error_y,
                                     name="Data",
                                     mode="markers",
-                                    marker=Plot._data_marker,
+                                    marker=data_marker,
                                     showlegend=False,
                                 ),
                                 row=row_ix,
@@ -591,10 +628,10 @@ class Plot:
                         # Determine the line style. The traces are blue if the
                         # fit was successful and red if it was not.
                         line_style = (
-                            Plot._multistart_successful_fit_line
+                            success_line
                             if result.norm_acc
                             <= options.multistart_success_threshold
-                            else Plot._multistart_unsuccessful_fit_line
+                            else fail_line
                         )
 
                         # Add the starting guess trace
@@ -626,10 +663,7 @@ class Plot:
 
         # Create the custom legend
         for style, name in zip(
-            [
-                Plot._multistart_successful_fit_line,
-                Plot._multistart_unsuccessful_fit_line,
-            ],
+            [success_line, fail_line],
             ["Success", "Fail"],
         ):
             fig.add_trace(
@@ -647,7 +681,7 @@ class Plot:
                 x=[None],
                 y=[None],
                 mode="markers",
-                marker=Plot._data_marker,
+                marker=data_marker,
                 name="Data",
                 showlegend=True,
             )
@@ -866,7 +900,7 @@ class Plot:
                         (data_len * i) : (data_len * (i + 1))
                     ],
                     name="Starting Guess",
-                    line=self._starting_guess_plot_line,
+                    line=self._styled(self._starting_guess_plot_line, self.options, "starting_guess"),
                     showlegend=i == 0,
                     legendgroup="starting-guess",
                     mode="markers+lines",

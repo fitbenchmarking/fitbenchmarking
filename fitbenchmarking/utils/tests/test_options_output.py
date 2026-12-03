@@ -39,6 +39,7 @@ class OutputOptionTests(unittest.TestCase):
             ("make_plots", True),
             ("pbar", True),
             ("colour_map", "magma_r"),
+            ("fit_plot_palette", "default"),
             ("colour_ulim", 100),
             ("cmap_range", [0.2, 0.8]),
             ("comparison_mode", "both"),
@@ -113,6 +114,21 @@ class UserOutputOptionTests(BaseFittingOptionTests):
         """
         config_str = "[OUTPUT]\ncolour_map: purple"
         self.shared_invalid("colour_map", config_str)
+
+    def test_minimizer_fit_plot_palette_valid(self):
+            """
+            Checks user set fit_plot_palette is valid
+            """
+            set_option = "accessible_1"
+            config_str = "[OUTPUT]\nfit_plot_palette: accessible_1"
+            self.shared_valid("fit_plot_palette", set_option, config_str)
+    
+    def test_minimizer_fit_plot_palette_invalid(self):
+            """
+            Checks user set fit_plot_palette is invalid
+            """
+            config_str = "[OUTPUT]\nfit_plot_palette: rainbow"
+            self.shared_invalid("fit_plot_palette", config_str)
 
     def test_minimizer_cmap_range_valid(self):
         """
