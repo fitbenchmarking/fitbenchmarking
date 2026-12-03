@@ -55,7 +55,7 @@ Most subsystems use the same **factory + base-class plug-in pattern**: a `*_fact
 
 - Per the AI policy in `AGENTS.md`, do not open PRs or post to issues/discussions yourself, and do not work on `good first issue` issues. The PR conventions below are for helping a human prepare their own PR (e.g. drafting a title or description for them to submit); say which AI tool was used in the PR description.
 - Start from an issue and branch as `<nnn>-description_of_work`; the PR description should contain `Fixes #<nnn>`.
-- Give PRs a past-tense, user-understandable title (it becomes a release note line) and tag them `pr-breaking`, `pr-feature` or `pr-fix`. Use `backport-candidate` for changes that must also go to the `release-*` branch.
+- Give PRs a past-tense, user-understandable title (it becomes a release note line) and tag them `pr-breaking`, `pr-feature` or `pr-fix`. Use `backport-candidate` for changes that must also go to the `release-*` branch. If you don’t have permissions to add labels, suggest it in the PR description.
 - When adding a parser, controller, cost function, Jacobian or Hessian, follow an existing implementation as a template, and update the matching docs page and tests in the same change.
 - Controllers for optional software are only exercised with the matching `--test-type` and installed package. Run `--test-type default` locally and don't assume those tests ran.
 - `regression_checkpoint.json` `func_evals` counts depend on the OS and scipy version, so a count mismatch there may not be a real regression.
