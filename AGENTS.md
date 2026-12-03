@@ -57,8 +57,8 @@ for the full requirements.  Key points:
 
 - Docstrings use **Sphinx RST style**: `:param name:`, `:type name:`, `:returns:`,
   `:rtype:`.  Update docstrings for any public function you touch.
-- The project uses [pre-commit](https://pre-commit.com/) hooks (ruff, flake8, etc.).
-  Run `pre-commit run --all-files` before committing.
+- The project uses [pre-commit](https://pre-commit.com/) hooks (ruff, ruff-format and
+  a local minimizer-spelling check).  Run `pre-commit run --all-files` before committing.
 
 ## Optional Dependencies
 
@@ -66,15 +66,23 @@ Most minimizer controllers depend on packages that are not installed by default.
 Before assuming an import is available, check which extra provides it:
 
 ```bash
-pip install fitbenchmarking[<extra>]   # e.g. scipy, mantid, dfo, minuit, ...
-pip install fitbenchmarking[all]       # everything
+pip install -e '.[<extra>]'            # e.g. bumps, lmfit, DFO, minuit, nlopt, ...
+pip install -e '.[dev]'                # development tools (pytest, ruff, pre-commit)
 ```
+
+The available extras are listed under `[project.optional-dependencies]` in
+`pyproject.toml`.  Some software (e.g. Mantid, MATLAB, GSL) is not installable via an
+extra and must be installed separately.
 
 ## Testing
 
 ```bash
-python -m pytest fitbenchmarking/
+python -m pytest fitbenchmarking/ --test-type default
 ```
+
+`--test-type` (`all`, `default`, `matlab`, `mantid`, `local_only`) gates tests that need
+optional software; the default is `all`, so pass `default` unless that software is
+installed.  CI runs `bash ci/unit_tests_default.sh`.
 
 Add a test for every new feature or bug fix in the existing test file for that
 module.  When behaviour changes, update the affected tests.  Write the narrowest
