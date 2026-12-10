@@ -194,6 +194,24 @@ class FittingResult:
                     indexes_cuts, self.fin_y
                 )
 
+        # Trailing points that are fitted but are not data (e.g. lsqfit
+        # priors) are removed from the arrays used for plotting and counting
+        # data points. r_x and jac_x keep them as they describe the fit.
+        n_extra = problem.additional_info.get("n_extra_points", 0)
+        if n_extra and dataset is None:
+            n_data = len(self.data_x) - n_extra
+            self.data_x = self.data_x[:n_data]
+            self.data_y = self.data_y[:n_data]
+            if self.data_e is not None:
+                self.data_e = self.data_e[:n_data]
+            self.ini_y = self.ini_y[:n_data]
+            if self.fin_y is not None:
+                self.fin_y = self.fin_y[:n_data]
+            if self.sorted_index is not None:
+                self.sorted_index = self.sorted_index[
+                    self.sorted_index < n_data
+                ]
+
         # String interpretations of the params
         self.ini_function_params = problem.get_function_params(
             params=controller.initial_params

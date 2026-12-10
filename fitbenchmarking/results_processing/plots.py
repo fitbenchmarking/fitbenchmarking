@@ -902,12 +902,15 @@ class Plot:
         minim = result.minimizer
         label = f" {minim}"
         data_x = result.data_x
-        r_x = result.r_x
 
         # in the SpinW 2d data case
         if hasattr(result, "r_x_cuts"):
             data_x = result.data_x_cuts
             r_x = result.r_x_cuts
+        else:
+            # r_x can have extra trailing entries (e.g. lsqfit priors) that
+            # have no corresponding data_x
+            r_x = result.r_x[: len(data_x)]
 
         data_len = int(len(data_x) / n_plots_per_row)
         for i in range(n_plots_per_row):

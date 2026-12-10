@@ -19,6 +19,9 @@ from fitbenchmarking import test_files
 from fitbenchmarking.controllers.scipy_controller import ScipyController
 from fitbenchmarking.cost_func.nlls_base_cost_func import BaseNLLSCostFunc
 from fitbenchmarking.cost_func.nlls_cost_func import NLLSCostFunc
+from fitbenchmarking.cost_func.whitened_nlls_cost_func import (
+    WhitenedNLLSCostFunc,
+)
 from fitbenchmarking.hessian.analytic_hessian import (
     Analytic as AnalyticHessian,
 )
@@ -787,6 +790,82 @@ class FitbmResultTests(unittest.TestCase):
         result.min_accuracy = accuracy
         hover_text = result.hover_text()
         self.assertEqual(hover_text, f"Error: {self.result.status}")
+
+
+class FitbmResultExtraPointsTests(unittest.TestCase):
+    """
+    Tests for problems with extra fitted points that are not data, such as
+    lsqfit priors.
+    """
+
+    def setUp(self):
+        """
+        Create a result for an lsqfit problem with one prior and 5 data points.
+        """
+        problem_file = os.path.join(
+            os.path.dirname(inspect.getfile(test_files)),
+            "..",
+            "parsing",
+            "tests",
+            "lsqfit",
+            "with_prior_cov.txt",
+        )
+        self.problem = parse_problem_file(problem_file, Options())[0]
+        self.problem.correct_data()
+
+        cost_func = WhitenedNLLSCostFunc(self.problem)
+        jac = Scipy(problem=self.problem)
+        jac.method = "2-point"
+        cost_func.jacobian = jac
+        controller = ScipyController(cost_func=cost_func)
+        controller.flag = 0
+        controller.minimizer = "Newton-CG"
+        controller.initial_params = np.array([0.0])
+        controller.final_params = np.array([2.0])
+        controller.parameter_set = 0
+        self.result = FittingResult(
+            controller=controller,
+            accuracy=1.0,
+            runtimes=[0.01],
+            energy=0.001,
+        )
+
+    def test_plot_arrays_exclude_extra_points(self):
+        """
+        Test that the arrays used for plotting only have the data points.
+        """
+        self.assertEqual(len(self.problem.data_y), 6)
+        for arr in [
+            self.result.data_x,
+            self.result.data_y,
+            self.result.ini_y,
+            self.result.fin_y,
+        ]:
+            self.assertEqual(len(arr), 5)
+        np.testing.assert_array_equal(
+            self.result.data_y, self.problem.data_y[:5]
+        )
+        np.testing.assert_allclose(
+            self.result.fin_y, 2.0 * self.problem.data_x[:5] + 1.0
+        )
+        self.assertEqual(self.result.get_n_data_points(), 5)
+
+    def test_sorted_index_only_refers_to_data_points(self):
+        """
+        Test that sorted_index is a permutation of the data points, i.e. the
+        extra point (which sorts first as its x is 0) is dropped.
+        """
+        np.testing.assert_array_equal(
+            np.sort(self.result.sorted_index), np.arange(5)
+        )
+
+    def test_residuals_and_jacobian_keep_extra_points(self):
+        """
+        Test that r_x and jac_x still include the extra points, which are
+        needed to check whether the fit is at a local minimum.
+        """
+        self.assertEqual(len(self.result.r_x), 6)
+        self.assertEqual(self.result.jac_x.shape, (6, 1))
 
 
 if __name__ == "__main__":

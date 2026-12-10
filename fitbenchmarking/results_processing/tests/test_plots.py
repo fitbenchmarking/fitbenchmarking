@@ -6,6 +6,7 @@ import inspect
 import os
 import unittest
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -621,6 +622,23 @@ class PlotTests(unittest.TestCase):
         )
         assert mock_add_trace.call_count == 9
         assert mock_write_html.call_count == 1
+
+    def test_add_residual_traces_ignores_extra_trailing_residuals(self):
+        """
+        Test that residuals without a corresponding data point (e.g. lsqfit
+        priors) are not plotted.
+        """
+        result = SimpleNamespace(
+            minimizer="m",
+            data_x=np.array([1.0, 2.0, 3.0]),
+            r_x=np.array([0.1, 0.2, 0.3, 9.0, 9.0]),
+        )
+        fig = make_subplots(rows=1, cols=1)
+
+        fig = plots.Plot._add_residual_traces(fig, result, 1, "red", 1)
+
+        np.testing.assert_array_equal(fig.data[0].x, [1.0, 2.0, 3.0])
+        np.testing.assert_array_equal(fig.data[0].y, [0.1, 0.2, 0.3])
 
 
 if __name__ == "__main__":

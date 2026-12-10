@@ -1,0 +1,7 @@
+# Fitbenchmark Problem
+software = 'lsqfit'
+name = 'with_prior'
+description = 'An lsqfit parser test problem with Gaussian priors'
+input_file = 'data_files/basic.dat'
+function = 'module=functions/basic_func,func=linear,p1=0.0,p2=1.0'
+prior = 'p1=1.0+-0.5,p2=-2.0+-4.0'
