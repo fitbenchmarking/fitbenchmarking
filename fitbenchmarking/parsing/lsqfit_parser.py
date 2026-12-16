@@ -13,6 +13,12 @@ from scipy.linalg import block_diag
 
 from fitbenchmarking.parsing.fitbenchmark_parser import FitbenchmarkParser
 from fitbenchmarking.utils.exceptions import ParsingError
+from fitbenchmarking.utils.log import get_logger
+
+LOGGER = get_logger()
+
+# Cost functions that use the data uncertainties, and so weight the priors
+_PRIOR_COST_FUNCS = ("whitened_nlls", "weighted_nlls")
 
 
 class LsqfitParser(FitbenchmarkParser):
@@ -22,20 +28,11 @@ class LsqfitParser(FitbenchmarkParser):
     Extends FitbenchmarkParser to read covariance matrices from *_cov.txt
     files, storing them in problem.additional_info, and to support Gaussian
     priors on the fit parameters.
-
-    A prior is handled as lsqfit does: each prior is an extra data point
-    whose value is the prior mean, whose uncertainty is the prior standard
-    deviation, and whose model value is the parameter itself. The problem's
-    data, model and (if present) covariance matrix are augmented accordingly,
-    so that the ``whitened_nlls`` cost function (or ``weighted_nlls`` when the
-    data errors are independent) minimises the lsqfit objective
-
-    .. math:: (y - f(x, p))^T C^{-1} (y - f(x, p))
-              + \\sum_i (p_i - \\mu_i)^2 / \\sigma_i^2
     """
 
-    # Parsed priors (see _parse_prior), or None when no prior is given
-    _prior = None
+    def __init__(self, filename, options):
+        super().__init__(filename, options)
+        self._prior = None
 
     def _create_function(self) -> typing.Callable:
         """
@@ -50,11 +47,9 @@ class LsqfitParser(FitbenchmarkParser):
         are held constant during fitting; all remaining parameters are free.
 
         If the optional ``prior`` entry is given, the returned function
-        evaluates the model at the first ``n_data`` entries of ``x`` and
-        appends the prior parameters themselves, matching the data
-        augmentation done in :meth:`_set_data_points`. This is used when ``x``
-        has ``n_data`` entries followed by the zero placeholders for the
-        priors; for any other ``x`` it returns the plain model values.
+        evaluates the model at ``x`` without its trailing prior placeholders
+        and appends the prior parameters themselves, matching the data
+        augmentation done in :meth:`_set_data_points`.
 
         :return: A callable function
         :rtype: callable
@@ -72,14 +67,11 @@ class LsqfitParser(FitbenchmarkParser):
         module = importlib.import_module(module_name)
         model_func = getattr(module, func_name)
 
-        # Parameters listed in fixed_params are baked into the closure
-        fixed_names = set()
-        if "fixed_params" in self._entries:
-            fixed_names = {
-                name.strip()
-                for name in self._entries["fixed_params"].split(",")
-                if name.strip()
-            }
+        fixed_names = {
+            name.strip()
+            for name in self._entries.get("fixed_params", "").split(",")
+            if name.strip()
+        }
 
         excluded = {"module", "func"} | fixed_names
         param_names = [k for k in pf if k not in excluded]
@@ -89,9 +81,9 @@ class LsqfitParser(FitbenchmarkParser):
         self._starting_values = [{n: pf[n] for n in param_names}]
 
         def model(x, params):
-            param_dict = dict(zip(param_names, params))
-            param_dict.update(fixed_params)
-            return model_func(x, **param_dict)
+            return model_func(
+                x, **dict(zip(param_names, params)), **fixed_params
+            )
 
         self._prior = self._parse_prior(param_names)
         if self._prior is None:
@@ -102,22 +94,11 @@ class LsqfitParser(FitbenchmarkParser):
             return fit_function
 
         prior_idx = [param_names.index(n) for n in self._prior["names"]]
-        # n_data is filled in by _set_data_points
-        self._prior["n_data"] = None
-        prior = self._prior
 
         def fit_function_with_prior(x, *params):
-            x = np.asarray(x)
-            n_data = prior["n_data"]
-            if (
-                n_data is None
-                or len(x) != n_data + len(prior_idx)
-                or np.any(x[n_data:] != 0)
-            ):
-                return model(x, params)
             return np.concatenate(
                 [
-                    np.ravel(model(x[:n_data], params)),
+                    np.ravel(model(np.asarray(x)[: -len(prior_idx)], params)),
                     [params[i] for i in prior_idx],
                 ]
             )
@@ -145,47 +126,52 @@ class LsqfitParser(FitbenchmarkParser):
         if "prior" not in self._entries:
             return None
 
-        if "jac" in self._entries:
+        if (
+            "jac" in self._entries
+            or str(self._entries.get("fit_ranges", "")).strip()
+        ):
             raise ParsingError(
-                "An analytic Jacobian ('jac') cannot be combined with "
-                "'prior' in an lsqfit problem definition."
+                "'prior' cannot be combined with 'jac' or 'fit_ranges' in an "
+                "lsqfit problem definition."
             )
-        if self._entries.get("fit_ranges", "").strip():
-            raise ParsingError(
-                "'fit_ranges' cannot be combined with 'prior' in an lsqfit "
-                "problem definition."
+
+        unsupported = [
+            c
+            for c in self.options.cost_func_type
+            if c not in _PRIOR_COST_FUNCS
+        ]
+        if unsupported:
+            LOGGER.warning(
+                "The prior is only weighted by its standard deviation for "
+                "%s; it will be treated as ordinary data for %s.",
+                list(_PRIOR_COST_FUNCS),
+                unsupported,
             )
 
         names, means, sdevs = [], [], []
-        for item in self._entries["prior"].split(","):
-            if not item.strip():
-                continue
+        for item in filter(str.strip, self._entries["prior"].split(",")):
+            # name = mean +- sdev, where the mean is a decimal number with an
+            # optional sign and exponent, and the sdev is the same but unsigned
             match = re.fullmatch(
-                r"\s*(\w+)\s*=\s*(\S+?)\s*\+-\s*(\S+)\s*", item
+                r"\s*(\w+)\s*=\s*"
+                r"([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*\+-\s*"
+                r"((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*",
+                item,
             )
             if match is None:
                 raise ParsingError(
-                    f"Could not parse prior '{item.strip()}'; "
-                    "expected the format 'name=mean+-sdev'."
+                    f"Could not parse prior '{item.strip()}'; expected the "
+                    "format 'name=mean+-sdev' with numerical values."
                 )
-            name, mean, sdev = match.groups()
-            if name not in param_names:
+            name, mean, sdev = match[1], float(match[2]), float(match[3])
+            if name not in param_names or name in names:
                 raise ParsingError(
-                    f"Prior given for '{name}', which is not a free "
-                    f"parameter. Free parameters are: {param_names}."
+                    f"Prior for '{name}' must be given once, for one of the "
+                    f"free parameters {param_names}."
                 )
-            if name in names:
-                raise ParsingError(f"Prior given twice for '{name}'.")
-            try:
-                mean, sdev = float(mean), float(sdev)
-            except ValueError as err:
+            if sdev <= 0:
                 raise ParsingError(
-                    f"Prior for '{name}' must have numerical values."
-                ) from err
-            if not np.isfinite(mean) or not np.isfinite(sdev) or sdev <= 0:
-                raise ParsingError(
-                    f"Prior for '{name}' needs a finite mean and a finite, "
-                    "positive standard deviation."
+                    f"Prior for '{name}' needs a positive standard deviation."
                 )
             names.append(name)
             means.append(mean)
@@ -205,8 +191,10 @@ class LsqfitParser(FitbenchmarkParser):
         Set the data points, appending the priors (if any) as extra data.
 
         Each prior adds one data point with ``x=0`` (a placeholder, ignored by
-        the model function), ``y`` equal to the prior mean and, if errors are
-        present, ``e`` equal to the prior standard deviation.
+        the model function), ``y`` equal to the prior mean and ``e`` equal to
+        the prior standard deviation. If the data has no errors, they are set
+        to ``sqrt(abs(y))``, the value used for data without errors
+        elsewhere, so that the prior standard deviations are not overwritten.
 
         :param data_points: A list of data points.
         :type data_points: list
@@ -219,11 +207,10 @@ class LsqfitParser(FitbenchmarkParser):
 
         fp = self.fitting_problem
         n_prior = len(self._prior["names"])
-        self._prior["n_data"] = len(fp.data_y)
+        data_e = np.sqrt(np.abs(fp.data_y)) if fp.data_e is None else fp.data_e
         fp.data_x = np.concatenate([fp.data_x, np.zeros(n_prior)])
         fp.data_y = np.concatenate([fp.data_y, self._prior["mean"]])
-        if fp.data_e is not None:
-            fp.data_e = np.concatenate([fp.data_e, self._prior["sdev"]])
+        fp.data_e = np.concatenate([data_e, self._prior["sdev"]])
 
     def _get_equation(self) -> str:
         """

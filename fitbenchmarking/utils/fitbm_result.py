@@ -198,18 +198,17 @@ class FittingResult:
         # priors) are removed from the arrays used for plotting and counting
         # data points. r_x and jac_x keep them as they describe the fit.
         n_extra = problem.additional_info.get("n_extra_points", 0)
-        if n_extra and dataset is None:
-            n_data = len(self.data_x) - n_extra
-            self.data_x = self.data_x[:n_data]
-            self.data_y = self.data_y[:n_data]
+        if n_extra > 0:
+            self.data_x = self.data_x[:-n_extra]
+            self.data_y = self.data_y[:-n_extra]
             if self.data_e is not None:
-                self.data_e = self.data_e[:n_data]
-            self.ini_y = self.ini_y[:n_data]
+                self.data_e = self.data_e[:-n_extra]
+            self.ini_y = self.ini_y[:-n_extra]
             if self.fin_y is not None:
-                self.fin_y = self.fin_y[:n_data]
+                self.fin_y = self.fin_y[:-n_extra]
             if self.sorted_index is not None:
                 self.sorted_index = self.sorted_index[
-                    self.sorted_index < n_data
+                    self.sorted_index < len(self.data_x)
                 ]
 
         # String interpretations of the params
