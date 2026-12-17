@@ -6,20 +6,11 @@ Repository Structure
 
 At the root of the repository there are six directories:
 
- - build
  - ci
  - Docker
  - docs
  - examples
  - fitbenchmarking
-
-
-#################
-Build (``build``)
-#################
-
-This directory contains scripts to allow for installing packages such as Mantid
-through setuptools.
 
 #########################
 CI (``ci``)
