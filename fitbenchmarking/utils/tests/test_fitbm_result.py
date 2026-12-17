@@ -788,6 +788,43 @@ class FitbmResultTests(unittest.TestCase):
         hover_text = result.hover_text()
         self.assertEqual(hover_text, f"Error: {self.result.status}")
 
+    def test_prior_extra_points_handled_correctly(self):
+        """
+        Test that prior placeholder points are excluded from plot arrays and
+        sorted_index, but retained in r_x and jac_x for local-minimum checks.
+        """
+        problem = copy.deepcopy(self.problem)
+        n = len(problem.data_x)
+        problem.data_x = np.append(problem.data_x, 0.0)
+        problem.data_y = np.append(problem.data_y, 1.0)
+        problem.data_e = np.append(problem.data_e, 0.5)
+        problem.additional_info["n_extra_points"] = 1
+        problem._ini_y.clear()  # noqa: SLF001 — no public API to reset cache
+
+        # FittingResult needs a controller wired to the modified problem;
+        # self.controller cannot be reused as it references the original one.
+        cost_func = NLLSCostFunc(problem)
+        jac = Scipy(problem=problem)
+        jac.method = "2-point"
+        cost_func.jacobian = jac
+        controller = ScipyController(cost_func=cost_func)
+        controller.flag = 0
+        controller.minimizer = "Newton-CG"
+        controller.initial_params = np.zeros(4)
+        controller.final_params = np.array([1, 3, 4, 4])
+        controller.parameter_set = 0
+        result = FittingResult(
+            controller=controller, accuracy=1.0, runtimes=[0.01], energy=0.001
+        )
+
+        for arr in [result.data_x, result.data_y, result.ini_y, result.fin_y]:
+            self.assertEqual(len(arr), n)
+        self.assertEqual(len(result.r_x), n + 1)
+        self.assertEqual(result.jac_x.shape, (n + 1, 4))
+        np.testing.assert_array_equal(
+            np.sort(result.sorted_index), np.arange(n)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
