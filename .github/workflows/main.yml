@@ -141,6 +141,8 @@ jobs:
       uses: coverallsapp/github-action@v2
       with:
         file: coverage.lcov
+        flag-name: full_unit_linux
+        parallel: true
         compare-sha: ${{ github.event.pull_request.base.sha }}
         git-commit: ${{ github.event.pull_request.head.sha }}
     - name: Upload test results
@@ -184,6 +186,8 @@ jobs:
       uses: coverallsapp/github-action@v2
       with:
         file: coverage.lcov
+        flag-name: mantid_unit_linux
+        parallel: true
         compare-sha: ${{ github.event.pull_request.base.sha }}
         git-commit: ${{ github.event.pull_request.head.sha }}
     - name: Upload test results
@@ -244,3 +248,16 @@ jobs:
       with:
         check_name: Unit & system test results
         files: artifacts/**/*.xml
+
+  coveralls-finish:
+    name: Submit to Coveralls
+    if: github.event.repository.fork == false && always()
+    needs: [full_unit_linux, mantid_unit_linux]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Close parallel build
+      uses: coverallsapp/github-action@v2
+      with:
+        parallel-finished: true
+        compare-sha: ${{ github.event.pull_request.base.sha }}
+        git-commit: ${{ github.event.pull_request.head.sha }}
