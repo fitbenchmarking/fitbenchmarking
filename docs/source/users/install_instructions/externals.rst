@@ -7,9 +7,7 @@ Installing External Software
 Fitbenchmarking will install all packages that are available through pip.
 
 To enable Fitbenchmarking with the other supported software,
-they need to be installed and available on your machine.  We give
-pointers outlining how to do this below, and you can find install scripts
-for Ubuntu 18.04 in the directory `/build/<software>/`
+they need to be installed and available on your machine.
 
 Ceres Solver
 ------------
@@ -40,8 +38,7 @@ GSL is used as a fitting software in FitBenchmarking, and is called via the
 pyGSL interface.
 
 Install instructions can be found at the `pyGSL docs <https://pygsl.readthedocs.io/en/latest/ref/install.html>`__.
-This package is also installable via pip, provided GSL is available on your system;
-see our example build script in `build/gsl`.
+This package is also installable via pip, provided GSL is available on your system.
 
 Note: pyGSL may not be installable with the latest versions of pip. We have found that 20.0.2 works for our tests.
 
