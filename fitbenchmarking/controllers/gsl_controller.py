@@ -2,7 +2,7 @@
 Implements a controller for GSL
 https://www.gnu.org/software/gsl/
 using the pyGSL python interface
-https://sourceforge.net/projects/pygsl/
+https://github.com/pygsl/pygsl
 """
 
 import numpy as np

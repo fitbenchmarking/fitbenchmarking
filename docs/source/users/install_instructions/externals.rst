@@ -39,11 +39,16 @@ GSL
 GSL is used as a fitting software in FitBenchmarking, and is called via the
 pyGSL interface.
 
-Install instructions can be found at the `pyGSL docs <https://pygsl.readthedocs.io/en/latest/ref/install.html>`__.
-This package is also installable via pip, provided GSL is available on your system;
-see our example build script in `build/gsl`.
+pyGSL is installable via pip, but it is built from source during installation,
+so the following must already be on your system:
 
-Note: pyGSL may not be installable with the latest versions of pip. We have found that 20.0.2 works for our tests.
+* GSL (version 2.x) and its development headers
+* SWIG
+* a C compiler
+
+pyGSL supports Linux and macOS. Full install instructions can be found at the
+`pyGSL repo page <https://github.com/pygsl/pygsl#installing-pygsl>`__, and our
+example build script for Ubuntu is ``build/gsl.sh``.
 
 Horace
 ------
