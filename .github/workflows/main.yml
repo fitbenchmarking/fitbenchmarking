@@ -136,13 +136,12 @@ jobs:
     - name: Run tests
       run: |
         ci/unit_tests.sh
-    - name: Submit coverage
+    - name: Upload coverage
       if: always()
-      uses: coverallsapp/github-action@v2
+      uses: actions/upload-artifact@v4
       with:
-        file: coverage.lcov
-        compare-sha: ${{ github.event.pull_request.base.sha }}
-        git-commit: ${{ github.event.pull_request.head.sha }}
+        name: coverage_full_unit_linux
+        path: coverage.lcov
     - name: Upload test results
       if: always()
       uses: actions/upload-artifact@v4
@@ -179,13 +178,12 @@ jobs:
         . /opt/conda/etc/profile.d/conda.sh
         conda activate mantid_env
         ci/unit_tests_mantid.sh
-    - name: Submit coverage
+    - name: Upload coverage
       if: always()
-      uses: coverallsapp/github-action@v2
+      uses: actions/upload-artifact@v4
       with:
-        file: coverage.lcov
-        compare-sha: ${{ github.event.pull_request.base.sha }}
-        git-commit: ${{ github.event.pull_request.head.sha }}
+        name: coverage_mantid_unit_linux
+        path: coverage.lcov
     - name: Upload test results
       if: always()
       uses: actions/upload-artifact@v4
@@ -244,3 +242,21 @@ jobs:
       with:
         check_name: Unit & system test results
         files: artifacts/**/*.xml
+
+  coveralls:
+    name: Submit to Coveralls
+    if: github.event.repository.fork == false && always()
+    needs: [full_unit_linux, mantid_unit_linux]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Download coverage
+      uses: actions/download-artifact@v4
+      with:
+        pattern: coverage_*
+        path: coverage
+    - name: Submit combined coverage
+      uses: coverallsapp/github-action@v2
+      with:
+        files: coverage/coverage_full_unit_linux/coverage.lcov coverage/coverage_mantid_unit_linux/coverage.lcov
+        compare-sha: ${{ github.event.pull_request.base.sha }}
+        git-commit: ${{ github.event.pull_request.head.sha }}
