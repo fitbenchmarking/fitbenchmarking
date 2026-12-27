@@ -213,7 +213,104 @@ class CreateResultsTableTests(unittest.TestCase):
             os.path.join(self.group_dir, "acc_table.html"),
             encoding="utf-8",
         ) as report:
-            self.assertIn("test-minimizer", report.read())
+            content = report.read()
+            self.assertIn("test-minimizer", content)
+            self.assertNotIn("Skipped problems", content)
+
+    def test_table_page_reports_skipped_and_preserves_failed(self):
+        """
+        Verify skipped parse inputs appear concisely in HTML tables
+        alongside existing failed-fit reporting.
+        """
+        create_results_tables(
+            options=self.options,
+            results=self.results,
+            best_results=self.best_results,
+            group_dir=self.group_dir,
+            fig_dir=self.fig_dir,
+            pp_locations={
+                "acc": "pp_1",
+                "energy_usage": "pp_3",
+                "runtime": "pp_2",
+            },
+            failed_problems=["failed_prob"],
+            unselected_minimizers={},
+            skipped_problems=["broken_input.dat"],
+        )
+
+        with open(
+            os.path.join(self.group_dir, "acc_table.html"),
+            encoding="utf-8",
+        ) as report:
+            content = report.read()
+
+        self.assertIn("<h3>Failed problems</h3>", content)
+        self.assertIn("failed_prob", content)
+        self.assertIn("<h3>Skipped problems</h3>", content)
+        self.assertIn("<li>broken_input.dat</li>", content)
+
+    def test_table_page_deduplicates_escapes_and_skips_empty(self):
+        """
+        Verify skipped filenames are deduplicated, blank entries ignored,
+        and HTML special characters escaped once.
+        """
+        unsafe_name = 'bad<script>alert("1")</script>&\'a.dat'
+        create_results_tables(
+            options=self.options,
+            results=self.results,
+            best_results=self.best_results,
+            group_dir=self.group_dir,
+            fig_dir=self.fig_dir,
+            pp_locations={
+                "acc": "pp_1",
+                "energy_usage": "pp_3",
+                "runtime": "pp_2",
+            },
+            failed_problems=[],
+            unselected_minimizers={},
+            skipped_problems=[unsafe_name, unsafe_name, "", "   "],
+        )
+
+        with open(
+            os.path.join(self.group_dir, "acc_table.html"),
+            encoding="utf-8",
+        ) as report:
+            content = report.read()
+
+        expected = (
+            "<li>bad&lt;script&gt;alert(&#34;1&#34;)&lt;/script&gt;"
+            "&amp;&#39;a.dat</li>"
+        )
+        self.assertNotIn("<script>alert", content)
+        self.assertNotIn("&amp;lt;", content)
+        self.assertEqual(content.count(expected), 1)
+        self.assertNotIn("<li></li>", content)
+
+    def test_table_page_omits_empty_skipped_notice(self):
+        """
+        Verify blank-only skipped_problems produces no empty notice.
+        """
+        create_results_tables(
+            options=self.options,
+            results=self.results,
+            best_results=self.best_results,
+            group_dir=self.group_dir,
+            fig_dir=self.fig_dir,
+            pp_locations={
+                "acc": "pp_1",
+                "energy_usage": "pp_3",
+                "runtime": "pp_2",
+            },
+            failed_problems=[],
+            unselected_minimizers={},
+            skipped_problems=["", "   "],
+        )
+
+        with open(
+            os.path.join(self.group_dir, "acc_table.html"),
+            encoding="utf-8",
+        ) as report:
+            self.assertNotIn("Skipped problems", report.read())
 
 
 if __name__ == "__main__":

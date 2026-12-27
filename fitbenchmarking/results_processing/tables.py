@@ -31,6 +31,7 @@ def create_results_tables(
     pp_locations,
     failed_problems,
     unselected_minimizers,
+    skipped_problems=None,
 ):
     """
     Saves the results of the fitting to html/csv tables.
@@ -54,12 +55,22 @@ def create_results_tables(
     :param unselected_minimizers: Dictionary containing unselected minimizers
                                   based on the algorithm_type option
     :type unselected_minimizers: dict
+    :param skipped_problems: list of input filenames skipped during parsing
+    :type skipped_problems: list[str] | None
 
     :return: filepaths to each table
              e.g {'acc': <acc-table-filename>, 'runtime': ...}
              and dictionary of table descriptions
     :rtype: tuple(dict, dict)
     """
+
+    unique_skipped_problems = list(
+        dict.fromkeys(
+            str(problem)
+            for problem in (skipped_problems or [])
+            if problem is not None and str(problem).strip()
+        )
+    )
 
     table_names = {}
     description = {}
@@ -154,6 +165,7 @@ def create_results_tables(
                         run_name=run_name,
                         error_message=ERROR_FLAG_MAPPINGS,
                         failed_problems=failed_problems,
+                        skipped_problems=unique_skipped_problems,
                         unselected_minimizers=unselected_minimizers,
                         algorithm_type=options.algorithm_type,
                         report_failed_min=report_failed_min,

@@ -66,6 +66,7 @@ class Fit:
         self._label = label
         self._results = []
         self._failed_problems = []
+        self._skipped_problems: list[str] = []
         self._unselected_minimizers = {}
         self._start_values_index = 0
         self._grabbed_output = output_grabber.OutputGrabber(self._options)
@@ -84,6 +85,16 @@ class Fit:
                 save_to_file=False,
                 log_level="error",
             )
+
+    @property
+    def skipped_problems(self) -> list[str]:
+        """
+        Return unique filenames skipped during parsing.
+
+        :return: skipped problem filenames in discovery order
+        :rtype: list[str]
+        """
+        return list(self._skipped_problems)
 
     def benchmark(
         self,
@@ -113,6 +124,7 @@ class Fit:
         problem_group = misc.get_problem_files(self._data_dir)
 
         problems, name_count = [], {}
+        self._skipped_problems = []
 
         LOGGER.info("Parsing problems")
         for p in problem_group:
@@ -122,6 +134,10 @@ class Fit:
             except FitBenchmarkException as e:
                 LOGGER.info("Could not parse problem from: %s", p)
                 LOGGER.warning(e)
+                raw_path = os.fspath(p)
+                skipped_name = os.path.basename(raw_path) or raw_path
+                if skipped_name not in self._skipped_problems:
+                    self._skipped_problems.append(skipped_name)
             else:
                 for fp in parsed:
                     fp.correct_data()
@@ -166,7 +182,10 @@ class Fit:
             _ = self._emissions_tracker.stop()
 
         self._checkpointer.finalise_group(
-            self._label, self._failed_problems, self._unselected_minimizers
+            self._label,
+            self._failed_problems,
+            self._unselected_minimizers,
+            skipped_problems=self._skipped_problems,
         )
 
         return (

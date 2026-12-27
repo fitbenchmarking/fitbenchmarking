@@ -48,6 +48,7 @@ def save_results(
     failed_problems,
     unselected_minimizers,
     config,
+    skipped_problems=None,
 ):
     """
     Create all results files and store them.
@@ -62,11 +63,13 @@ def save_results(
     :param failed_problems: list of failed problems to be reported in the
                             html output
     :type failed_problems: list
-    :params unselected_minimizers: Dictionary containing unselected minimizers
-                                   based on the algorithm_type option
+    :param unselected_minimizers: Dictionary containing unselected minimizers
+                                  based on the algorithm_type option
     :type unselected_minimizers: dict
-    :params config: Dictionary containing env config
+    :param config: Dictionary containing env config
     :type config: dict
+    :param skipped_problems: list of input filenames skipped during parsing
+    :type skipped_problems: list[str] | None
 
     :return: Path to directory of group results, data for building the
              performance profile plots
@@ -103,6 +106,7 @@ def save_results(
         pp_locations=pp_locations,
         failed_problems=failed_problems,
         unselected_minimizers=unselected_minimizers,
+        skipped_problems=skipped_problems,
     )
 
     create_problem_level_index(

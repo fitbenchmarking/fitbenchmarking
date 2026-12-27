@@ -120,6 +120,32 @@ class SaveResultsTests(unittest.TestCase):
             assert isinstance(df, pd.DataFrame)
             assert not df.empty
 
+    @patch("fitbenchmarking.core.results_output.create_plots")
+    @patch("fitbenchmarking.core.results_output.fitting_report.create")
+    @patch("fitbenchmarking.core.results_output.problem_summary_page.create")
+    @patch("fitbenchmarking.core.results_output.tables.create_results_tables")
+    @patch("fitbenchmarking.core.results_output.create_problem_level_index")
+    def test_save_results_forwards_skipped_problems(
+        self, m_index, m_tables, m_summary, m_report, m_plots
+    ):
+        """
+        Verify save_results passes skipped_problems to create_results_tables.
+        """
+        m_tables.return_value = (None, None)
+
+        save_results(
+            self.options,
+            self.results,
+            "group_name",
+            [],
+            {},
+            self.config,
+            skipped_problems=["broken.dat"],
+        )
+
+        _, kwargs = m_tables.call_args
+        self.assertEqual(kwargs["skipped_problems"], ["broken.dat"])
+
 
 class CreateDirectoriesTests(unittest.TestCase):
     """

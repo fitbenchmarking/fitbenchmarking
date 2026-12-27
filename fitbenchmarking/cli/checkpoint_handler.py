@@ -183,6 +183,7 @@ def generate_report(options_file="", additional_options=None, debug=False):
             failed_problems=failed_problems[label],
             unselected_minimizers=unselected_minimizers[label],
             config=config,
+            skipped_problems=checkpoint.skipped_problems.get(label, []),
         )
 
         pp_dfs_all_prob_sets[label] = pp_dfs
@@ -333,6 +334,7 @@ def merge(A, B, strategy):
             A[k]["results"], B[k]["results"], strategy=strategy
         )
         A[k]["failed_problems"] = []
+        A[k].pop("skipped_problems", None)
         A[k]["unselected_minimisers"] = {
             r["software_tag"]: [] for r in A[k]["results"]
         }

@@ -302,6 +302,38 @@ class CheckpointTests(TestCase):
             },
         )
 
+    def test_write_read_with_skipped_problems(self):
+        """
+        Verify skipped_problems are persisted deduplicated and restored
+        on checkpoint load.
+        """
+        with TemporaryDirectory() as temp_dir:
+            cp_file = pathlib.Path(temp_dir, "cp_skipped.json")
+            options = Options(
+                additional_options={"checkpoint_filename": str(cp_file)}
+            )
+            cp = Checkpoint(options)
+            expected_res = generate_results()
+            for label, results in expected_res.items():
+                for res in results:
+                    cp.add_result(res)
+                skipped = (
+                    ["broken.dat", "broken.dat"] if label == "set1" else []
+                )
+                cp.finalise_group(
+                    label,
+                    failed_problems=[],
+                    unselected_minimizers={},
+                    skipped_problems=skipped,
+                )
+            cp.finalise()
+
+            loaded_cp = Checkpoint(options)
+            loaded_cp.load()
+
+        self.assertEqual(loaded_cp.skipped_problems["set1"], ["broken.dat"])
+        self.assertEqual(loaded_cp.skipped_problems["set2"], [])
+
 
 class CompressTests(TestCase):
     """
