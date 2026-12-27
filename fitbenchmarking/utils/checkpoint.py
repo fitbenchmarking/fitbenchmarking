@@ -41,6 +41,8 @@ class Checkpoint:
         self.first_result = True
         # Problems that have been written already in the current group
         self.problem_names: list[str] = []
+        # Input filenames skipped during parsing per group (populated on load)
+        self.skipped_problems: dict[str, list[str]] = {}
 
         # Options to define behavior
         self.options = options
@@ -184,9 +186,19 @@ class Checkpoint:
         label="benchmark",
         failed_problems=None,
         unselected_minimizers=None,
+        skipped_problems=None,
     ):
         """
         Combine the problem and results file into the main checkpoint file.
+
+        :param label: Label for the problem group
+        :type label: str
+        :param failed_problems: Problems where all minimizers failed
+        :type failed_problems: list[str] | None
+        :param unselected_minimizers: Unselected minimizers by software
+        :type unselected_minimizers: dict[str, list[str]] | None
+        :param skipped_problems: Input filenames skipped during parsing
+        :type skipped_problems: list[str] | None
         """
         if label in self.finalised_labels or self.first_result:
             return
@@ -195,6 +207,22 @@ class Checkpoint:
             failed_problems = []
         if unselected_minimizers is None:
             unselected_minimizers = {}
+
+        group_meta = {
+            "failed_problems": failed_problems,
+            "unselected_minimizers": unselected_minimizers,
+            "config": self.config,
+        }
+        if skipped_problems:
+            unique_skipped = list(
+                dict.fromkeys(
+                    str(p)
+                    for p in skipped_problems
+                    if p is not None and str(p).strip()
+                )
+            )
+            if unique_skipped:
+                group_meta["skipped_problems"] = unique_skipped
 
         with open(self.cp_file, "a", encoding="utf-8") as f:
             if self.finalised_labels:
@@ -212,16 +240,7 @@ class Checkpoint:
             else:
                 f.write("    [")
             f.write("\n    ],\n    ")
-            f.write(
-                json.dumps(
-                    {
-                        "failed_problems": failed_problems,
-                        "unselected_minimizers": unselected_minimizers,
-                        "config": self.config,
-                    },
-                    indent=4,
-                )[6:-1]
-            )
+            f.write(json.dumps(group_meta, indent=4)[6:-1])
             f.write("  }")
 
         self.finalised_labels.append(label)
@@ -266,6 +285,7 @@ class Checkpoint:
         output: dict[str, list[FittingResult]] = {}
         unselected_minimizers: dict[str, list[str]] = {}
         failed_problems: dict[str, list[str]] = {}
+        self.skipped_problems = {}
 
         for f in [
             self.options.checkpoint_filename,
@@ -289,6 +309,7 @@ class Checkpoint:
             results = group["results"]
             unselected_minimizers[label] = group["unselected_minimizers"]
             failed_problems[label] = group["failed_problems"]
+            self.skipped_problems[label] = group.get("skipped_problems", [])
             config = group.get(
                 "config",
                 {

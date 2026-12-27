@@ -122,6 +122,20 @@
                                     Please review the logs and current options setup and re-run FitBenchmarking to see comparisons for these problems.
                                 </p>
                             {% endif %}
+                            {% if skipped_problems %}
+                                <h3>Skipped problems</h3>
+                                <p>
+                                    The following input file(s) could not be parsed and were skipped:
+                                </p>
+                                <ol>
+                                    {% for problem in skipped_problems %}
+                                        <li>{{ problem | e }}</li>
+                                    {% endfor %}
+                                </ol>
+                                <p>
+                                    Please review the logs for parsing warnings and details on why these inputs were skipped.
+                                </p>
+                            {% endif %}
                             <h3>Errors</h3>
                             <p>
                                 The <b>superscripts</b> in the tables denote current error handling within FitBenchmarking.

@@ -1160,3 +1160,56 @@ class BenchmarkTests(unittest.TestCase):
         with patch.object(tracker, "stop", wraps=tracker.stop) as stop_check:
             self.fit.benchmark()
             stop_check.assert_called_once()
+
+    @patch(
+        f"{FITTING_DIR}.Fit._loop_over_starting_values",
+        side_effect=mock_loop_over_starting_values,
+    )
+    @patch(f"{FITTING_DIR}.parse_problem_file")
+    @patch(f"{FITTING_DIR}.misc.get_problem_files")
+    def test_benchmark_records_skipped_parse_inputs_without_duplicates(
+        self, mock_problem_files, mock_parse, _
+    ):
+        """
+        Verify parse failures are logged as CLI warnings and recorded once
+        in skipped_problems while valid inputs still benchmark normally.
+        """
+        valid_file = os.path.join(DATA_DIR, "ENSO.dat")
+        broken_file = os.path.join(DATA_DIR, "broken_input.dat")
+        mock_problem_files.return_value = [
+            valid_file,
+            broken_file,
+            broken_file,
+        ]
+
+        def fake_parse(path, options):
+            if path == broken_file:
+                raise exceptions.NoParserError("Cannot parse broken_input.dat")
+            return parse_problem_file(path, options)
+
+        mock_parse.side_effect = fake_parse
+
+        with self.assertLogs(LOGGER, level="WARNING") as log:
+            results, failed_problems, _ = self.fit.benchmark()
+
+        assert len(results) == 1
+        assert not failed_problems
+        assert self.fit.skipped_problems == ["broken_input.dat"]
+        assert any("Cannot parse broken_input.dat" in m for m in log.output)
+
+    @patch(
+        f"{FITTING_DIR}.Fit._loop_over_starting_values",
+        side_effect=mock_loop_over_starting_values,
+    )
+    @patch(f"{FITTING_DIR}.misc.get_problem_files")
+    def test_benchmark_all_valid_has_no_skipped_problems(
+        self, mock_problem_files, _
+    ):
+        """
+        Verify all-valid runs leave skipped_problems empty.
+        """
+        mock_problem_files.return_value = [os.path.join(DATA_DIR, "ENSO.dat")]
+        results, failed_problems, _ = self.fit.benchmark()
+        assert len(results) == 1
+        assert not failed_problems
+        assert self.fit.skipped_problems == []
