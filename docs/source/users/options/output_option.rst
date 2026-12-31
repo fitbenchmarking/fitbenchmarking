@@ -37,6 +37,15 @@ Default is ``True`` (``yes``/``no`` can also be used)
     [OUTPUT]
     make_plots: yes
 
+Fit Plot Palette (:code:`fit_plot_palette`)
+-------------------------------------------
+
+This allows the user to decide what pre-defined colour palette to use for the fit plots. Options are:
+
+* ``default`` is the default palette used for the plots.
+* ``accessible_1`` is a palette that is more accessible to those with colour blindness.
+* ``accessible_2`` is another palette that is more accessible to those with colour blindness. 
+
 Colourmap (:code:`colour_map`)
 ------------------------------
 Specifies the name of the colourmap the user wishes to use, e.g. ``magma``, ``viridis``, ``OrRd``. Options are:
