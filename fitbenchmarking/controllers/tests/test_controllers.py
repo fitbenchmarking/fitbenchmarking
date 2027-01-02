@@ -795,6 +795,24 @@ class DefaultControllerTests(TestCase):
         controller._status = 1
         self.shared_tests.check_diverged(controller)
 
+    def test_bumps_repeated_runs(self):
+        """
+        BumpsController: Tests that a second run starts from the start
+        values again and so gives the result of the first run
+        """
+        controller = create_controller("bumps", self.cost_func)
+        controller.minimizer = "amoeba"
+        controller.parameter_set = 0
+        controller.prepare()
+
+        params = []
+        for _ in range(2):
+            controller.execute()
+            controller.cleanup()
+            params.append(controller.final_params)
+
+        np.testing.assert_array_equal(params[0], params[1])
+
     def test_dfo(self):
         """
         DFOController: Tests for output shape
