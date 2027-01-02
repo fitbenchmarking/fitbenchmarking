@@ -826,6 +826,20 @@ class DefaultControllerTests(TestCase):
         controller._status = 2
         self.shared_tests.check_diverged(controller)
 
+    def test_minuit_initial_step(self):
+        """
+        MinuitController: Tests that the first step is 10% of the size of
+        the start value, also if that is negative, and 0.1 if it is zero
+        """
+        controller = create_controller("minuit", self.cost_func)
+        controller.minimizer = "migrad"
+        controller.initial_params = [2.0, -3.0, 0.0, -1e-5]
+        controller.setup()
+
+        np.testing.assert_allclose(
+            controller._minuit_problem.errors, [0.2, 0.3, 0.1, 1e-6]
+        )
+
     def test_scipy(self):
         """
         ScipyController: Test for output shape
