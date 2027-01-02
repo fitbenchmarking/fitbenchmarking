@@ -812,6 +812,28 @@ class DefaultControllerTests(TestCase):
         self.shared_tests.check_diverged(controller)
 
     @parameterized.expand(["migrad", "simplex"])
+    def test_minuit_repeated_runs(self, minimizer):
+        """
+        MinuitController: Tests that a second run starts from the start
+        values again and so gives the result of the first run
+        """
+        controller = create_controller("minuit", self.cost_func)
+        controller.minimizer = minimizer
+        controller.parameter_set = 0
+        controller.prepare()
+
+        params = []
+        func_evals = []
+        for _ in range(2):
+            controller.execute()
+            controller.cleanup()
+            params.append(controller.final_params)
+            func_evals.append(controller.func_evals)
+
+        np.testing.assert_array_equal(params[0], params[1])
+        assert func_evals[0] == func_evals[1]
+
+    @parameterized.expand(["migrad", "simplex"])
     def test_minuit(self, minimizer):
         """
         MinuitController: Tests for output shape
