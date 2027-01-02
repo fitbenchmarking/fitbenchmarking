@@ -158,6 +158,10 @@ class BumpsController(Controller):
         """
         Run problem with Bumps.
         """
+        # Start every run from the start values. Bumps leaves the result of
+        # a fit in the problem, so a second call would continue from there.
+        start = dict(zip(self._param_names, self.initial_params))
+        self._fit_problem.setp([start[name] for name in self.fit_order])
         result = bumps_fit(
             self._fit_problem,
             method=self._minimizer,
