@@ -100,6 +100,11 @@ class MinuitController(Controller):
         """
         Run problem with Minuit
         """
+        # Start every run from the start values. Without the reset, a
+        # second call continues from the result of the first one.
+        self._minuit_problem.reset()
+        self._minuit_problem.errors = self._initial_step
+        self._minuit_problem.limits = self.param_ranges
         if self.minimizer == "simplex":
             self._minuit_problem.simplex()  # run optimizer
         elif self.minimizer == "migrad":
