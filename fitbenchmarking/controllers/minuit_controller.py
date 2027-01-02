@@ -74,9 +74,9 @@ class MinuitController(Controller):
         #  fit parameter value, e.g. 10%
         #  (be careful when applying this rule-of-thumb
         #  when the initial parameter value is zero "
-        self._initial_step = 0.1 * np.array(self.initial_params)
-        # set small steps to something sensible(?)
-        self._initial_step[self._initial_step < 1e-12] = 1e-12
+        self._initial_step = 0.1 * np.abs(self.initial_params)
+        # a start value of zero gets the step that iminuit uses for it
+        self._initial_step[self._initial_step == 0] = 0.1
         self._minuit_problem = Minuit(
             self.cost_func.eval_cost, self.initial_params
         )
